@@ -54,6 +54,56 @@ CATS = [("投资", "touzi"), ("职业", "zhiye"), ("生活", "shenghuo"), ("其�
 CAT_NAME = {s: n for n, s in CATS}
 CAT_SLUG = {n: s for n, s in CATS}
 
+
+def load_ads():
+    """读取后台可编辑的广告位配置 content/ads.json（Decap CMS 维护，可增删）。"""
+    p = os.path.join(BASE, "content", "ads.json")
+    if os.path.exists(p):
+        try:
+            with open(p, encoding="utf-8-sig") as f:
+                d = json.load(f)
+            if isinstance(d, dict) and isinstance(d.get("ads"), list):
+                return d["ads"]
+        except Exception as e:
+            print("ads.json 读取失败：", e)
+    return []
+
+
+ADS = load_ads()
+
+
+def render_ads(location):
+    """渲染某个位置的广告位（location: home_banner / sidebar / article_bottom）。
+    该位置没有任何已启用的广告时返回空串——即不再有写死的预留占位。"""
+    out = []
+    for a in ADS:
+        if not isinstance(a, dict):
+            continue
+        if not a.get("enabled", True):
+            continue
+        if a.get("location") != location:
+            continue
+        html_ = (a.get("html") or "").strip()
+        img = (a.get("image") or "").strip()
+        title = (a.get("title") or "").strip()
+        link = (a.get("link") or "").strip()
+        if html_:
+            out.append('<div class="adbox ad-custom">%s</div>' % html_)
+        elif img:
+            inner = '<img src="%s" alt="%s" style="max-width:100%%;height:auto;display:block;margin:0 auto;">' % (
+                html.escape(img), html.escape(title or "广告"))
+            if link:
+                out.append('<a class="adbox" href="%s" target="_blank" rel="noopener">%s</a>' % (html.escape(link), inner))
+            else:
+                out.append('<div class="adbox">%s</div>' % inner)
+        elif title:
+            if link:
+                out.append('<a class="adbox" href="%s" target="_blank" rel="noopener"><b>%s</b></a>'
+                           % (html.escape(link), html.escape(title)))
+            else:
+                out.append('<div class="adbox"><b>%s</b></div>' % html.escape(title))
+    return "".join(out)
+
 CSS = r"""
 :root{--bg:#FFFFFF;--card:#FFFFFF;--border:#ECECEC;--text:#111111;--text-soft:#333333;--muted:#8A8A8A;--accent:#111111;--accent-light:#F3F3F3;--radius:4px;--font-title:Georgia,"Songti SC","SimSun",serif;--font-body:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;}
 /* 仅保留 B 极简墨白单一风格，已移除 A 商务蓝白 / C 温暖纸感 / D 深色杂志 */
@@ -260,11 +310,11 @@ def header(root, active_slug=""):
 
 def aside(root):
     about = '<div class="card-side"><h4>关于我</h4><p>%s</p></div>' % html.escape(SITE["about"])
-    ad = '<div class="adbox" style="padding:34px 16px;"><b>广告位（预留）</b>300 × 250</div>'
+    ad = render_ads("sidebar")
     links = '<div class="card-side"><h4>友情链接</h4>' + "".join(
         '<a href="%s" target="_blank" rel="noopener">%s</a>' % (u, t) for t, u in LINKS
     ) + "</div>"
-    return "<aside class=\"aside\">%s%s%s</aside>" % (about, ad, links)
+    return '<aside class="aside">' + about + ad + links + "</aside>"
 
 
 def footer():
@@ -337,9 +387,10 @@ def build():
         '<div class="hero"><h1>%s</h1><p>%s</p>'
         '<div class="search"><input id="search" placeholder="搜索文章标题、标签…"></div></div>'
         '<div class="chips">%s</div>'
-        '<div class="adbox"><b>广告位（预留 · 首页横幅）</b>728 × 90</div>'
+        % (SITE["tagline"], SITE["desc"], chips)
+    ) + render_ads("home_banner") + (
         '<div class="sec-title">最新文章</div><div id="home-list">%s</div>'
-        % (SITE["tagline"], SITE["desc"], chips, "".join(post_card(p, "") for p in posts))
+        % "".join(post_card(p, "") for p in posts)
     )
     home = '<div class="layout"><div class="main">%s</div>%s</div>' % (home_main, aside(""))
     with open(os.path.join(OUT, "index.html"), "w", encoding="utf-8") as f:
@@ -368,9 +419,12 @@ def build():
         )
         content = (
             '<div class="layout"><div class="main">'
-            '<a class="back" href="../../index.html">← 返回</a>%s'
-            '<div class="adbox" style="padding:30px 16px;"><b>广告位（预留 · 文末）</b>文章底部横幅</div>'
-            '</div>%s</div>' % (article, aside("../../"))
+            '<a class="back" href="../../index.html">← 返回</a>'
+            + article
+            + render_ads("article_bottom")
+            + '</div>'
+            + aside("../../")
+            + '</div>'
         )
         d = os.path.join(OUT, "p", p["slug"])
         os.makedirs(d, exist_ok=True)

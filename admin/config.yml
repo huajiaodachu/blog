@@ -39,6 +39,33 @@ collections:
               - { name: name, label: "名称", widget: string }
               - { name: url, label: "网址", widget: string }
 
+  - name: ads
+    label: 广告位
+    label_singular: 广告
+    files:
+      - name: ads
+        label: 广告位管理
+        file: content/ads.json
+        format: json
+        fields:
+          - name: ads
+            label: 广告位列表（可新增 / 删除）
+            widget: list
+            summary: "{{fields.title}} · {{fields.location}}"
+            fields:
+              - { name: enabled, label: "启用", widget: boolean, default: true }
+              - name: location
+                label: "位置"
+                widget: select
+                options:
+                  - { label: "首页横幅", value: home_banner }
+                  - { label: "侧栏", value: sidebar }
+                  - { label: "文章底部", value: article_bottom }
+              - { name: title, label: "标题文字（无图时显示）", widget: string, required: false }
+              - { name: link, label: "点击跳转链接（选填）", widget: string, required: false }
+              - { name: image, label: "图片（选填，上传或用链接）", widget: image, required: false }
+              - { name: html, label: "自定义代码（高级，选填：可贴完整广告代码）", widget: text, required: false, hint: "留空则使用上面的标题/图片；填写后优先显示此内容" }
+
   - name: posts
     label: "文章"
     label_singular: "一篇文章"
