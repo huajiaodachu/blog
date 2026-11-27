@@ -354,7 +354,8 @@ def build():
     for fn in sorted(os.listdir(SRC)):
         if fn.endswith(".md"):
             posts.append(parse_post(os.path.join(SRC, fn)))
-    posts.sort(key=lambda p: p["date"], reverse=True)
+    # 后台新建、未填日期的文章视为最新，排在最前；其余按日期降序
+    posts.sort(key=lambda p: p["date"] or "9999-99-99", reverse=True)
 
     if os.path.isdir(OUT):
         shutil.rmtree(OUT)
